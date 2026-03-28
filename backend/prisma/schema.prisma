@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  full_name    String
+  email        String   @unique
+  password_hash String
+  role         Role     @default(MEMBER)
+  is_verified  Boolean  @default(false)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  profile    AlumniProfile?
+  memberships Membership[]
+  payments   Payment[]
+
+  @@map("users")
+}
+
+model AlumniProfile {
+  id               String  @id @default(cuid())
+  user_id          String  @unique
+  graduation_year  Int?
+  department       String?
+  occupation       String?
+  company          String?
+  country          String?
+  state_city       String?
+  bio              String?
+  profile_image_url String?
+  phone_number     String?
+  linkedin_url     String?
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("alumni_profiles")
+}
+
+model MembershipPlan {
+  id                 String  @id @default(cuid())
+  name               String
+  amount             Float
+  duration_in_months Int
+  badge_label        String
+  is_active          Boolean @default(true)
+
+  memberships Membership[]
+
+  @@map("membership_plans")
+}
+
+model Membership {
+  id          String           @id @default(cuid())
+  user_id     String
+  plan_id     String
+  status      MembershipStatus @default(PENDING)
+  start_date  DateTime?
+  expiry_date DateTime?
+  badge_label String?
+  created_at  DateTime         @default(now())
+  updated_at  DateTime         @updatedAt
+
+  user     User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  plan     MembershipPlan @relation(fields: [plan_id], references: [id])
+  payments Payment[]
+
+  @@map("memberships")
+}
+
+model Payment {
+  id                 String        @id @default(cuid())
+  user_id            String
+  membership_id      String?
+  amount             Float
+  currency           String        @default("NGN")
+  payment_provider   String
+  payment_reference  String        @unique
+  payment_status     PaymentStatus @default(PENDING)
+  paid_at            DateTime?
+  created_at         DateTime      @default(now())
+
+  user       User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  membership Membership? @relation(fields: [membership_id], references: [id])
+
+  @@map("payments")
+}
+
+enum Role {
+  MEMBER
+  ADMIN
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESSFUL
+  FAILED
+  REFUNDED
+}
+
